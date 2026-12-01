@@ -1,0 +1,92 @@
+name: 'Tauri 2 Windows Desktop Build & Release'
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      manual_bump:
+        description: 'Force version bump type (optional)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+jobs:
+  build-tauri-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Full history for git commit parsing and semantic versioning
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install Frontend Dependencies
+        run: npm install
+
+      - name: Auto-Bump Version based on changes
+        id: bump_version
+        shell: bash
+        run: |
+          node scripts/bump-version.mjs
+          NEW_VER=$(node -p "require('./package.json').version")
+          echo "NEW_VERSION=${NEW_VER}" >> $GITHUB_ENV
+          echo "NEW_VERSION=${NEW_VER}" >> $GITHUB_OUTPUT
+          echo "Computed new version: ${NEW_VER}"
+
+      - name: Commit and Push Version Bump
+        shell: bash
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+          git diff --staged --quiet || (git commit -m "chore(release): bump version to v${{ env.NEW_VERSION }} [skip ci]" && git push origin HEAD:${{ github.ref_name }})
+
+      - name: Build Tauri Desktop Installer for Windows
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_BUILD: 'true'
+        with:
+          tagName: v__VERSION__
+          releaseName: 'نسخه دسکتاپ سامانه کپسول‌های اطفاء حریق v__VERSION__'
+          releaseBody: |
+            ## 🧯 نسخه دسکتاپ ویندوز سامانه هوشمند مدیریت کپسول‌های اطفاء حریق
+            
+            - **ورژن:** v__VERSION__
+            - **موتور کامپایل:** Tauri 2 (سبک، پرسرعت و امن)
+            - **سیستم‌عامل مقصد:** Windows 10 / 11 (64-bit)
+            - **فایل‌های خروجی:** نصاب ویندوز NSIS (`.exe`) و بسته سازمانی (`.msi`)
+            
+            *کامپایل و انتشار خودکار با هر بار Push به مخزن گیت‌هاب.*
+          releaseDraft: false
+          prerelease: false

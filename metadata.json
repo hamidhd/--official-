@@ -1,0 +1,8 @@
+{
+  "name": "سامانه مدیریت کپسول‌های اطفاء حریق",
+  "description": "سامانه هوشمند پایش، مدیریت و بازرسی کپسول‌های آتش‌نشانی با هشدار تاریخ شارژ مجدد، ثبت وضعیت سلامت و موقعیت مکانی",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
